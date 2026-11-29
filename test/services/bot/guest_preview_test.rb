@@ -19,13 +19,13 @@ class BotGuestPreviewTest < ActiveSupport::TestCase
     @update_id = 9_780_100
   end
 
-  test "the owner's list offers a preview only once it has gifts" do
+  test "the owner's list does not offer a preview with or without gifts" do
     press(@owner, "open_list:#{@list.id}")
     refute_includes callbacks, "guest_preview:#{@list.id}"
 
     @list.items.create!(title: "Lamp")
     press(@owner, "open_list:#{@list.id}")
-    assert_includes callbacks, "guest_preview:#{@list.id}"
+    refute_includes callbacks, "guest_preview:#{@list.id}"
   end
 
   test "the preview shows the guest view without actions or the reserver's name" do
