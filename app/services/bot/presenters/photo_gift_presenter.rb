@@ -74,8 +74,10 @@ module Bot
       end
 
       def link_line(url)
-        host = Item.web_uri(url)&.host&.delete_prefix("www.")
-        "🔗 #{escape_html(host || url.truncate(60))}"
+        uri = Item.web_uri(url)
+        return "🔗 #{escape_html(url.truncate(60))}" unless uri
+
+        "🔗 <a href=\"#{escape_html(uri.to_s)}\">#{escape_html(uri.host.delete_prefix('www.'))}</a>"
       end
 
       # A lost job leaves the draft pending; after the deadline the person
