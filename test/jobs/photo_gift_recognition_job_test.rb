@@ -192,6 +192,58 @@ class PhotoGiftRecognitionJobTest < ActiveJob::TestCase
     assert_equal "pending", draft.reload.status
   end
 
+  test "switching the feature off stops a review queued after recognition" do
+    draft = start
+    @reader.stubs(:call).returns(Result.new(title: "Лампа", price: nil, description: nil))
+    PhotoGiftRecognitionJob.perform_now(draft.id, draft.version)
+    draft.reload
+    assert_equal "ready", draft.status
+    before = draft.attributes
+
+    ENV["PHOTO_GIFTS_ENABLED"] = "false"
+    Telegram::Bot::Client.expects(:new).never
+    perform_enqueued_jobs(only: PhotoGiftReviewJob)
+
+    assert_equal before, draft.reload.attributes
+    assert_empty @sent
+    assert_empty @edited
+  end
+
+  test "switching the feature off stops a queued saved gift confirmation" do
+    draft = start(caption: "Лампа")
+    draft.manual!(expected_version: draft.version)
+    status, item = draft.save_gift!(expected_version: draft.version)
+    assert_equal :saved, status
+    PhotoGiftReviewJob.perform_later(draft.id, draft.version)
+
+    ENV["PHOTO_GIFTS_ENABLED"] = "false"
+    Telegram::Bot::Client.expects(:new).never
+    perform_enqueued_jobs(only: PhotoGiftReviewJob)
+
+    assert_equal item.id, draft.reload.item_id
+    assert item.reload.persisted?
+    assert_empty @sent
+    assert_empty @edited
+  end
+
+  test "switching the feature off stops an already scheduled review retry" do
+    draft = start(caption: "Лампа")
+    draft.manual!(expected_version: draft.version)
+    @api.expects(:send_photo).once.raises(Faraday::TimeoutError)
+    assert_enqueued_jobs(1, only: PhotoGiftReviewJob) do
+      PhotoGiftReviewJob.perform_now(draft.id, draft.version)
+    end
+    @sent.clear # Ignore the failed attempt recorded by the API stub's matcher.
+
+    ENV["PHOTO_GIFTS_ENABLED"] = "false"
+    Telegram::Bot::Client.expects(:new).never
+    perform_enqueued_jobs(only: PhotoGiftReviewJob)
+
+    assert_equal "ready", draft.reload.status
+    assert_empty @sent
+    assert_empty @edited
+  end
+
   test "a stalled draft offers the manual review" do
     draft = start
     context = Object.new.extend(Bot::Helpers)
