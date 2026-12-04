@@ -22,7 +22,7 @@ module Bot
         elsif text == "/start" then "start"
         else "message"
         end
-        user.record_contact!(kind: kind, source: source, private_start: kind != "message")
+        first_private_start = user.record_contact!(kind: kind, source: source, private_start: kind != "message")
         if !PhotoGiftDraft.enabled? && %w[photo_gift editing_photo_gift].include?(user.bot_state)
           user.clear_state!
         end
@@ -66,7 +66,7 @@ module Bot
 
         case text
         when "/start"
-          handle_start(context)
+          handle_start(context, begin_first_list: kind == "start" && first_private_start && !had_input)
         when "/help"
           Callbacks::HelpHandler.new(context).show_help
         when "/my"
@@ -148,8 +148,15 @@ module Bot
         context.send_text(I18n.t("bot.commands.invitation_unavailable"), build_keyboard([ recovery_navigation ]))
       end
 
-      def handle_start(context)
-        Callbacks::WishlistHandler.new(context).main_menu
+      def handle_start(context, begin_first_list:)
+        handler = Callbacks::WishlistHandler.new(context)
+        user = context.user
+        if begin_first_list && user.onboarding? && user.first_list_at.nil? &&
+            !user.wishlists.exists? && !user.viewed_wishlists.exists?
+          handler.create_list_prompt
+        else
+          handler.main_menu
+        end
       end
 
       def handle_shared_list(context, token)

@@ -18,14 +18,28 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     @message_id = 100
   end
 
-  test "the welcome is short and leads to list name buttons" do
-    say("/start")
-    assert_includes screen[:text], "Собери список желаний"
-    assert_equal %w[new_list demo], callbacks
+  test "plain first start asks for a list name without creating a list" do
+    assert_no_difference("Wishlist.count") { say("/start") }
 
-    press("new_list")
     assert_equal "creating_list", @user.reload.bot_state
+    assert_includes screen[:text], I18n.t("bot.messages.enter_list_name")
     assert_equal Bot::ListPresets.ordered.map { |key| "quick_list:#{key}" } + [ "show_lists" ], callbacks
+
+    assert_difference("Wishlist.count", 1) { say("Мои подарки") }
+    assert_equal "Мои подарки", @user.wishlists.sole.title
+  end
+
+  test "the first start flow can be cancelled and later starts show the menu" do
+    assert_no_difference("Wishlist.count") do
+      say("/start")
+      press("show_lists")
+      assert_nil @user.reload.bot_state
+
+      say("/start")
+    end
+
+    assert_nil @user.reload.bot_state
+    assert_equal %w[new_list demo], callbacks
   end
 
   test "New Year comes first in season, Birthday the rest of the year" do

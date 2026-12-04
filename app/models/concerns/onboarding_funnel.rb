@@ -13,6 +13,7 @@ module OnboardingFunnel
   # Contact and campaign attribution are independent: a person may first use
   # inline mode, then start the private chat from a tagged link. Keep the
   # first observed tag without relabelling that original contact.
+  # Returns whether this call recorded the user's first private start.
   def record_contact!(kind:, source: nil, private_start: false)
     return unless contact_pending?(source, private_start)
 
@@ -27,6 +28,7 @@ module OnboardingFunnel
       attributes[:acquisition_source] = source if acquisition_source.nil? && source.present?
       attributes[:first_private_start_at] = Time.current if private_start && first_private_start_at.nil?
       update_columns(attributes) if attributes.any?
+      attributes.key?(:first_private_start_at)
     end
   end
 
