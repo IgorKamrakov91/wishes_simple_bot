@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -150,7 +150,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_180000) do
     t.bigint "telegram_id", null: false
     t.datetime "updated_at", null: false
     t.string "username"
-    t.boolean "notify_own_reservations", default: true, null: false
+    t.boolean "notify_own_reservations", default: false, null: false
     t.boolean "notify_friend_reservations", default: false, null: false
     t.integer "reservation_reminder_days", default: 0, null: false
     t.datetime "reservation_reminder_next_at"
