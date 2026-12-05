@@ -5,8 +5,9 @@ class NotificationJobTest < ActiveJob::TestCase
   setup do
     @previous_token = ENV["TELEGRAM_BOT_TOKEN"]
     ENV["TELEGRAM_BOT_TOKEN"] = "local-notification-test"
-    @guest = User.create!(telegram_id: 73001, first_name: "Guest")
-    @details = { "title" => "Puzzle", "list" => "Birthday" }
+    @guest = User.create!(telegram_id: 73001, first_name: "Guest", notify_own_reservations: true)
+    @wishlist = @guest.wishlists.create!(title: "Birthday")
+    @details = { "wishlist_id" => @wishlist.id, "title" => "Puzzle", "list" => "Birthday" }
     @api = mock("TelegramApi")
     Telegram::Bot::Client.stubs(:new).returns(stub(api: @api))
   end
@@ -31,37 +32,44 @@ class NotificationJobTest < ActiveJob::TestCase
     I18n.with_locale(:en) { NotificationJob.perform_now(*arguments) }
   end
 
-  test "links in gift names do not generate notification previews" do
-    @details["title"] = "https://shop.example.com/private-gift"
+  test "links in list names do not generate notification previews" do
+    @details["list"] = "https://example.com/list"
     sent = nil
     @api.expects(:send_message).once.with { |params| sent = params; true }
 
     NotificationJob.perform_now(*arguments)
 
-    assert_includes sent[:text], @details["title"]
+    assert_includes sent[:text], @details["list"]
     assert sent[:link_preview_options]&.is_disabled
   end
 
-  def sent_buttons
-    buttons = nil
-    @api.expects(:send_message).once.with { |params| buttons = params[:reply_markup].inline_keyboard.flatten; true }
-    NotificationJob.perform_now(*arguments)
-    buttons
+  test "legacy owner jobs do not reveal or link directly to the gift" do
+    @details = @details.merge("item_id" => 7, "reserver" => "Secret guest")
+    %w[en ru].product(%w[own_reserved own_released]).each do |locale, kind|
+      sent = nil
+      @api.expects(:send_message).once.with { |params| sent = params; true }
+
+      NotificationJob.perform_now(@guest.telegram_id, kind, @details, locale)
+
+      assert_includes sent[:text], @details["list"]
+      refute_includes sent[:text], @details["title"]
+      refute_includes sent[:text], @details["reserver"]
+      buttons = sent[:reply_markup].inline_keyboard.flatten
+      assert_equal [ "open_list:#{@wishlist.id}", "settings" ], buttons.map(&:callback_data)
+      assert_equal I18n.t("bot.buttons.open_list", locale: locale), buttons.first.text
+    end
   end
 
-  test "the notification opens the gift and the settings" do
-    @details = @details.merge("wishlist_id" => 5, "item_id" => 7)
+  test "a friend's notification still opens the gift and settings" do
+    friend = User.create!(telegram_id: 73002, notify_friend_reservations: true)
+    @wishlist.admit!(friend)
+    sent = nil
+    @api.expects(:send_message).once.with { |params| sent = params; true }
 
-    buttons = sent_buttons
+    NotificationJob.perform_now(friend.telegram_id, "friend_reserved", @details.merge("item_id" => 7, "owner" => "Guest"), "ru")
 
-    assert_equal [ "open_item:7", "settings" ], buttons.map(&:callback_data)
-    assert_equal I18n.t("bot.buttons.open_item", locale: :ru), buttons.first.text
-  end
-
-  test "a notification queued before item ids opens the list" do
-    @details = @details.merge("wishlist_id" => 5)
-
-    assert_equal [ "open_list:5", "settings" ], sent_buttons.map(&:callback_data)
+    assert_includes sent[:text], @details["title"]
+    assert_equal [ "open_item:7", "settings" ], sent[:reply_markup].inline_keyboard.flatten.map(&:callback_data)
   end
 
   test "a recipient who deleted their account is skipped" do
