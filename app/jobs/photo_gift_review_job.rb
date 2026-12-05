@@ -15,6 +15,8 @@ class PhotoGiftReviewJob < ApplicationJob
   end
 
   def perform(draft_id, version)
+    return unless PhotoGiftDraft.enabled?
+
     draft = PhotoGiftDraft.find_by(id: draft_id)
     return unless draft && draft.version == version
     return unless draft.editable? || (draft.status == "saved" && draft.item)
