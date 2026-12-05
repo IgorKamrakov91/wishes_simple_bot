@@ -22,13 +22,13 @@ module Bot
         elsif text == "/start" then "start"
         else "message"
         end
-        user.record_contact!(kind: kind, source: source, private_start: kind != "message")
+        first_private_start = user.record_contact!(kind: kind, source: source, private_start: kind != "message")
         if !PhotoGiftDraft.enabled? && %w[photo_gift editing_photo_gift].include?(user.bot_state)
           user.clear_state!
         end
         return if PhotoGiftIntake.new(context).handle
-        # A tagged start uses exactly the same navigation/input policy as a
-        # plain start; its argument must never become a list or gift title.
+        # A tagged start is navigation; its argument must never become a
+        # list or gift title.
         text = "/start" if source
 
         had_input = user.bot_state.present?
@@ -45,7 +45,14 @@ module Bot
             return
           end
 
-          keep_draft = text == "/start" && InputPrompt.new(context).onboarding_draft?
+          prompt = InputPrompt.new(context)
+          # Repeating plain /start while naming a first list reopens the same
+          # question. Cancel and deep links still navigate normally.
+          if kind == "start" && user.bot_state == "creating_list" && first_personal_list_pending?(user)
+            return prompt.render
+          end
+
+          keep_draft = text == "/start" && prompt.onboarding_draft?
           if !keep_draft && (EXIT_INPUT_COMMANDS.include?(text) ||
               START_SHARED_LIST_PATTERN.match?(text) || START_LEGACY_LIST_PATTERN.match?(text))
             user.clear_state!
@@ -66,7 +73,7 @@ module Bot
 
         case text
         when "/start"
-          handle_start(context)
+          handle_start(context, begin_first_list: kind == "start" && first_private_start && !had_input)
         when "/help"
           Callbacks::HelpHandler.new(context).show_help
         when "/my"
@@ -148,8 +155,18 @@ module Bot
         context.send_text(I18n.t("bot.commands.invitation_unavailable"), build_keyboard([ recovery_navigation ]))
       end
 
-      def handle_start(context)
-        Callbacks::WishlistHandler.new(context).main_menu
+      def handle_start(context, begin_first_list:)
+        handler = Callbacks::WishlistHandler.new(context)
+        user = context.user
+        if begin_first_list && first_personal_list_pending?(user) && !user.viewed_wishlists.exists?
+          handler.create_list_prompt
+        else
+          handler.main_menu
+        end
+      end
+
+      def first_personal_list_pending?(user)
+        user.onboarding? && user.first_list_at.nil? && !user.wishlists.exists?
       end
 
       def handle_shared_list(context, token)

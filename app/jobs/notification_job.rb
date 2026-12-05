@@ -33,10 +33,11 @@ class NotificationJob < ApplicationJob
 
   # The gift may be taken or deleted by the time the button is pressed: the
   # card shows its current state, and a deleted one answers as unavailable.
-  # Jobs queued before item ids were added open the list instead.
+  # Owners open the list deliberately, even for old jobs with an item id.
+  # Jobs queued before item ids were added also open the list.
   # Thanks can't be turned off, so they don't offer the settings.
   def actions(kind, details)
-    open = if details["item_id"]
+    open = if !kind.start_with?("own_") && details["item_id"]
       inline_btn(I18n.t("bot.buttons.open_item"), "open_item:#{details['item_id']}")
     else
       inline_btn(I18n.t("bot.buttons.open_list"), "open_list:#{details['wishlist_id']}")

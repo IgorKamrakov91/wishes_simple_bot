@@ -25,9 +25,11 @@ module Bot
     def notify(item, actor, event)
       wishlist = item.wishlist
       owner = wishlist.owner
-      details = details(item)
+      if owner.notify_own_reservations && owner != actor
+        enqueue(owner, "own_#{event}", { "wishlist_id" => wishlist.id, "list" => wishlist.title.to_s.truncate(100) })
+      end
 
-      enqueue(owner, "own_#{event}", details) if owner.notify_own_reservations && owner != actor
+      details = details(item)
 
       wishlist.viewers.where(notify_friend_reservations: true).where.not(id: [ actor.id, owner.id ]).find_each do |guest|
         enqueue(guest, "friend_#{event}", details)

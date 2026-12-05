@@ -119,7 +119,7 @@ class BotLeakRegressionTest < ActiveSupport::TestCase
     previous = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(output)
     ActiveJob::Base.logger = Rails.logger
-    user = User.create!(telegram_id: 97001, first_name: "Owner")
+    user = User.create!(telegram_id: 97001, first_name: "Owner", notify_own_reservations: true)
     env = stub(url: URI("https://api.telegram.org/bot#{FAKE_TOKEN}/sendMessage"))
     api = mock("TelegramApi")
     api.stubs(:send_message).raises(Telegram::Bot::Exceptions::ResponseError.new(response: stub(status: 502, body: "oops", env: env)))

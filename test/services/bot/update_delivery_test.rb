@@ -185,6 +185,7 @@ class BotUpdateDeliveryTest < ActiveJob::TestCase
   end
 
   test "a repeated reservation after a crash does not repeat notifications or change its version" do
+    @owner.update!(notify_own_reservations: true)
     item = @wishlist.items.create!(title: "Private puzzle")
     update = callback_update("reserve_item:#{item.id}:0")
     @api.failure = ProcessCrash.new

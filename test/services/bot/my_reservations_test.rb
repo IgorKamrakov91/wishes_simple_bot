@@ -5,7 +5,7 @@ require "telegram/bot"
 class BotMyReservationsTest < ActiveJob::TestCase
   setup do
     @guest = User.create!(telegram_id: 94001, first_name: "Guest")
-    @owner = User.create!(telegram_id: 94002, first_name: "Owner <&>")
+    @owner = User.create!(telegram_id: 94002, first_name: "Owner <&>", notify_own_reservations: true)
     @other = User.create!(telegram_id: 94003, first_name: "Other")
     @wishlist = @owner.wishlists.create!(title: "Birthday <&>")
     @wishlist.admit!(@guest)
