@@ -29,6 +29,42 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_equal "Мои подарки", @user.wishlists.sole.title
   end
 
+  test "a repeated plain start keeps the first list name question open" do
+    say("/start")
+    original_prompt = screen[:text]
+    original_callbacks = callbacks
+
+    assert_no_difference("Wishlist.count") { say("/start") }
+    assert_equal "creating_list", @user.reload.bot_state
+    assert_equal original_prompt, screen[:text]
+    assert_equal original_callbacks, callbacks
+
+    assert_difference("Wishlist.count", 1) { say("Список подарков") }
+    assert_equal "Список подарков", @user.wishlists.sole.title
+  end
+
+  test "a friend's link still opens their list while naming a first list" do
+    friend = User.create!(telegram_id: 99503, first_name: "Friend")
+    shared = friend.wishlists.create!(title: "Список друга")
+    say("/start")
+
+    assert_no_difference("Wishlist.count") { say("/start l_#{shared.share_token}") }
+
+    assert_nil @user.reload.bot_state
+    assert_includes screen[:text], shared.title
+    assert_includes @user.viewed_wishlists, shared
+  end
+
+  test "plain start still takes an existing owner back to the menu" do
+    @user.wishlists.create!(title: "Первый")
+    press("new_list")
+    assert_equal "creating_list", @user.reload.bot_state
+
+    assert_no_difference("Wishlist.count") { say("/start") }
+    assert_nil @user.reload.bot_state
+    assert_includes callbacks, "show_lists"
+  end
+
   test "the first start flow can be cancelled and later starts show the menu" do
     assert_no_difference("Wishlist.count") do
       say("/start")
