@@ -150,6 +150,45 @@ class PhotoInboxDigestJobTest < ActiveJob::TestCase
     assert_includes @sent.last[:text], "Лампа"
   end
 
+  test "a rate limited digest waits at least as long as Telegram requests" do
+    named = draft(fields: { "title" => "Лампа" })
+    limited = Telegram::Bot::Exceptions::ResponseError.new(response: stub(status: 429,
+      body: { error_code: 429, parameters: { retry_after: 180 } }.to_json))
+    @api.stubs(:send_message).raises(limited)
+
+    freeze_time do
+      assert_enqueued_with(job: PhotoInboxDigestJob, args: [ @owner.id ], at: 180.seconds.from_now) do
+        PhotoInboxDigestJob.perform_now(@owner.id)
+      end
+    end
+    refute named.reload.result.key?("digested_at")
+  end
+
+  test "a rate limit without a usable delay keeps the normal retry wait" do
+    draft(fields: { "title" => "Лампа" })
+    limited = Telegram::Bot::Exceptions::ResponseError.new(response: stub(status: 429,
+      body: { error_code: 429 }.to_json))
+    @api.stubs(:send_message).raises(limited)
+
+    freeze_time do
+      assert_enqueued_with(job: PhotoInboxDigestJob, args: [ @owner.id ], at: 1.minute.from_now) do
+        PhotoInboxDigestJob.perform_now(@owner.id)
+      end
+    end
+  end
+
+  test "rate limited delivery stops after three attempts" do
+    named = draft(fields: { "title" => "Лампа" })
+    limited = Telegram::Bot::Exceptions::ResponseError.new(response: stub(status: 429,
+      body: { error_code: 429, parameters: { retry_after: 180 } }.to_json))
+    @api.expects(:send_message).times(3).raises(limited)
+
+    assert_performed_jobs(3, only: PhotoInboxDigestJob) do
+      perform_enqueued_jobs(only: PhotoInboxDigestJob) { PhotoInboxDigestJob.perform_later(@owner.id) }
+    end
+    refute named.reload.result.key?("digested_at")
+  end
+
   test "a person who blocked the bot isn't retried" do
     named = draft(fields: { "title" => "Лампа" })
     blocked = Telegram::Bot::Exceptions::ResponseError.new(response: stub(status: 403, body: { error_code: 403 }.to_json))

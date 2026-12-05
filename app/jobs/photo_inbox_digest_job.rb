@@ -9,9 +9,21 @@ class PhotoInboxDigestJob < ApplicationJob
   queue_as :reminders
   self.log_arguments = false
 
-  class Undelivered < StandardError; end
-  retry_on Undelivered, wait: 1.minute, attempts: 3 do |_job, _error|
-    Rails.logger.info("Photo inbox digest not delivered after retries")
+  class Undelivered < StandardError
+    attr_reader :retry_after
+
+    def initialize(retry_after: 1.minute)
+      @retry_after = [ retry_after.to_i, 1.minute.to_i ].max
+      super("Photo inbox digest not delivered")
+    end
+  end
+
+  rescue_from Undelivered do |error|
+    if executions < 3
+      retry_job wait: error.retry_after
+    else
+      Rails.logger.info("Photo inbox digest not delivered after retries")
+    end
   end
 
   def perform(user_id)
@@ -43,7 +55,8 @@ class PhotoInboxDigestJob < ApplicationJob
 
     # Unmark them, so the retry sends the same digest
     PhotoGiftDraft.where(id: drafts.map(&:id)).update_all("result = result - 'digested_at'")
-    raise Undelivered
+    wait = e.data.dig("parameters", "retry_after") if code == 429
+    raise Undelivered.new(retry_after: wait || 1.minute)
   end
 
   # Marks the person's new drafts as digested, so a repeated job sends nothing
