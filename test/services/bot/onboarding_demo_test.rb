@@ -18,8 +18,8 @@ class BotOnboardingDemoTest < ActiveJob::TestCase
     @message_id = 100
   end
 
-  test "the welcome offers the demo next to creating a list" do
-    say("/start")
+  test "the menu still offers the demo next to creating a list" do
+    press("main_menu")
     assert_equal %w[new_list demo], callbacks
   end
 

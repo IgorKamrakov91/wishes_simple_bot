@@ -50,7 +50,8 @@ class BotOnboardingAndSharingTest < ActiveSupport::TestCase
     results
   end
 
-  test "a newcomer sees how it works, one button to start and the demo" do
+  test "a returning newcomer without lists sees how it works and the demo" do
+    @user.record_contact!(kind: "start", private_start: true)
     start
 
     assert_equal I18n.t("bot.screens.main.welcome", name: "Анна"), screen_text(@sent.last[:text])

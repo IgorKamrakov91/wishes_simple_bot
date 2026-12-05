@@ -7,7 +7,7 @@ Telegram::Bot::Types::Update
 
 class BotReservationNotificationsTest < ActiveJob::TestCase
   setup do
-    @owner = User.create!(telegram_id: 91001, first_name: "Игорь")
+    @owner = User.create!(telegram_id: 91001, first_name: "Игорь", notify_own_reservations: true)
     @guest = User.create!(telegram_id: 91002, first_name: "Анна")
     @friend = User.create!(telegram_id: 91003, first_name: "Олег", notify_friend_reservations: true)
     @quiet = User.create!(telegram_id: 91004, first_name: "Тихий")
@@ -40,11 +40,17 @@ class BotReservationNotificationsTest < ActiveJob::TestCase
     assert_equal [ [ @owner.telegram_id, "own_reserved" ], [ @friend.telegram_id, "friend_reserved" ] ].sort, recipients.sort
   end
 
-  test "a notification carries the gift so its buttons can open it" do
+  test "only friends' notifications carry gift details" do
     press("reserve_item:#{@item.id}:0")
 
-    details = enqueued_jobs.select { |job| job["job_class"] == "NotificationJob" }.map { |job| job["arguments"][2] }
-    assert(details.all? { |detail| detail["item_id"] == @item.id && detail["wishlist_id"] == @wishlist.id })
+    details_by_recipient = enqueued_jobs.select { |job| job["job_class"] == "NotificationJob" }.to_h do |job|
+      arguments = job["arguments"]
+      [ arguments[0], arguments[2] ]
+    end
+
+    owner_details = details_by_recipient.fetch(@owner.telegram_id).except("_aj_symbol_keys")
+    assert_equal({ "wishlist_id" => @wishlist.id, "list" => @wishlist.title }, owner_details)
+    assert_equal @item.id, details_by_recipient.fetch(@friend.telegram_id).fetch("item_id")
   end
 
   test "pressing reserve twice notifies once" do
@@ -60,8 +66,10 @@ class BotReservationNotificationsTest < ActiveJob::TestCase
     assert_equal [ [ @owner.telegram_id, "own_released" ], [ @friend.telegram_id, "friend_released" ] ].sort, recipients.sort
   end
 
-  test "an owner who turned notifications off gets none" do
-    @owner.update!(notify_own_reservations: false)
+  test "an owner who has never opted in gets no notification" do
+    @owner = User.create!(telegram_id: 91005, first_name: "New owner")
+    @wishlist.update!(user: @owner)
+    refute @owner.notify_own_reservations
     press("reserve_item:#{@item.id}:0")
 
     assert_equal [ @friend.telegram_id ], recipients.map(&:first)
@@ -98,15 +106,18 @@ class BotReservationNotificationsTest < ActiveJob::TestCase
 
     press("settings", user: @quiet)
     labels = edits.last[:reply_markup].inline_keyboard.flatten.map(&:text)
-    assert_includes labels, I18n.t("bot.screens.settings.notify_own_reservations", state: I18n.t("bot.screens.settings.on"))
+    assert_includes labels, I18n.t("bot.screens.settings.notify_own_reservations", state: I18n.t("bot.screens.settings.off"))
     assert_includes labels, I18n.t("bot.screens.settings.notify_friend_reservations", state: I18n.t("bot.screens.settings.off"))
 
     callbacks = edits.last[:reply_markup].inline_keyboard.flatten.map(&:callback_data)
     assert_includes callbacks, "set_setting:notify_friend_reservations:1"
-    assert_includes callbacks, "set_setting:notify_own_reservations:0"
+    assert_includes callbacks, "set_setting:notify_own_reservations:1"
 
     press("set_setting:notify_friend_reservations:1", user: @quiet)
     assert_equal "Уведомления о списках друзей включены", answers.last
+    press("set_setting:notify_own_reservations:1", user: @quiet)
+    assert_equal "Уведомления о моих списках включены", answers.last
+    assert @quiet.reload.notify_own_reservations
     press("set_setting:notify_own_reservations:0", user: @quiet)
     assert_equal "Уведомления о моих списках выключены", answers.last
     @quiet.reload
@@ -118,9 +129,9 @@ class BotReservationNotificationsTest < ActiveJob::TestCase
   end
 
   test "a repeated delivery of the same press keeps the choice" do
-    2.times { press("set_setting:notify_own_reservations:0", user: @quiet) }
+    2.times { press("set_setting:notify_own_reservations:1", user: @quiet) }
 
-    refute @quiet.reload.notify_own_reservations
+    assert @quiet.reload.notify_own_reservations
   end
 
   test "birthday reminders can be disabled independently without abandoning pending input" do
@@ -129,7 +140,7 @@ class BotReservationNotificationsTest < ActiveJob::TestCase
     press("set_setting:notify_birthdays:0")
 
     refute @guest.reload.notify_birthdays
-    assert @guest.notify_own_reservations
+    refute @guest.notify_own_reservations
     refute @guest.notify_friend_reservations
     assert_equal "creating_list", @guest.bot_state
   end
@@ -154,7 +165,7 @@ end
 
 class NotificationJobRecheckTest < ActiveJob::TestCase
   setup do
-    @owner = User.create!(telegram_id: 92001, first_name: "Игорь")
+    @owner = User.create!(telegram_id: 92001, first_name: "Игорь", notify_own_reservations: true)
     @friend = User.create!(telegram_id: 92002, first_name: "Олег", notify_friend_reservations: true)
     @wishlist = @owner.wishlists.create!(title: "ДР")
     @wishlist.admit!(@friend)
