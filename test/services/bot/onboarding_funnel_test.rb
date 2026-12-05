@@ -16,6 +16,18 @@ class BotOnboardingFunnelTest < ActiveSupport::TestCase
     @update_id = 9780300
   end
 
+  test "the first private start sends the list prompt and opens input for a brand new user" do
+    @api.expects(:send_message).with { |params| params[:text].include?(I18n.t("bot.messages.enter_list_name")) }
+    assert_no_difference("Wishlist.count") do
+      Bot::Dispatcher.dispatch(@bot, message_update("/start"))
+    end
+
+    user = User.find_by!(telegram_id: @telegram_id)
+    assert_equal "creating_list", user.bot_state
+    assert_equal "start", user.first_contact_kind
+    assert user.first_private_start_at
+  end
+
   test "tagged addressed starts enter the normal welcome and do not overwrite attribution on replay" do
     update = message_update("/start@#{Bot::Commands.bot_username} src_winter-2026")
     @api.expects(:send_message).at_least_once.with { |params| params[:text].include?(I18n.t("bot.screens.main.welcome", name: "Guest")) }

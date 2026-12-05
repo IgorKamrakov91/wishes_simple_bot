@@ -124,7 +124,7 @@ en:
           <b>Settings</b>
 
           Notifications when gifts are reserved or reservations are released:
-          • My lists — when friends choose my gifts.
+          • My lists — without naming the gift. Turn these off if you prefer to check your lists yourself.
           • Friends' lists — when other guests choose gifts.
 
           You do not receive notifications about your own actions. Reservation notifications do not name the person who changed the reservation.
@@ -317,8 +317,8 @@ en:
         more: "And %{count} more."
         hint: "Open My reservations to mark gifts as bought. Change reminder frequency in settings."
     notifications:
-      own_reserved: "🎉 Someone reserved “%{title}” in your list “%{list}”. We don’t say who."
-      own_released: "🔓 The reservation of “%{title}” in your list “%{list}” was released, it is free again."
+      own_reserved: "🎉 Someone reserved a gift in your list “%{list}”."
+      own_released: "🔓 A reservation was released in your list “%{list}”."
       friend_reserved: "🎁 “%{title}” was reserved in the list “%{list}” (%{owner})."
       friend_released: "🔓 “%{title}” is free again in the list “%{list}” (%{owner})."
       thanks: "💌 %{owner} says thanks for the gift “%{title}” from the list “%{list}”."
