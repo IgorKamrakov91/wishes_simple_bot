@@ -13,11 +13,12 @@ module Bot
         context.send_photo(item.photo_file_id)
       end
 
-      def show_item(item_id, reservations_page: nil)
+      def show_item(item_id, reservations_page: nil, reservation_confirmed: false)
         scope = reservations_page.nil? ? Item.accessible_to(user) : Presenters::ReservationsPresenter.scope_for(user)
         item = scope.includes(wishlist: :user).find(item_id)
         UpdateDelivery.record_view("item_view", item.id)
-        presenter = Presenters::ItemPresenter.new(item, user, context, reservations_page: reservations_page, budget: context.guest_budget)
+        presenter = Presenters::ItemPresenter.new(item, user, context, reservations_page: reservations_page,
+          budget: context.guest_budget, reservation_confirmed: reservation_confirmed)
         context.render(presenter.text, presenter.keyboard, link_preview_options: presenter.link_preview_options)
       end
 
@@ -85,23 +86,26 @@ module Bot
       def reserve_item(item_id, reservation_version)
         item = Item.accessible_to(user).find(item_id)
         wishlist = item.wishlist
+        confirmed = false
 
         if wishlist.user_id == user.id
           context.notice = I18n.t("bot.messages.cannot_reserve_own")
         elsif item.reserve_for!(user, expected_version: reservation_version)
           UpdateDelivery.record_result("reserved", item.id)
           context.notice = I18n.t("bot.messages.reserved_notice")
+          confirmed = true
           ReservationNotifier.reserved(item, by: user)
         elsif item.reserved_by?(user)
           UpdateDelivery.record_result("reserved", item.id)
           context.notice = I18n.t("bot.messages.reserved_notice")
+          confirmed = true
         elsif item.reserved_by_other?(user)
           context.notice = I18n.t("bot.messages.already_reserved")
         else
           context.notice = I18n.t("bot.messages.reservation_changed")
         end
 
-        show_item(item.id)
+        show_item(item.id, reservation_confirmed: confirmed)
       end
 
       def unreserve_item(item_id, reservation_version, reservations_page = nil)

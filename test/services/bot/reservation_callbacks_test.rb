@@ -35,6 +35,45 @@ class BotReservationCallbacksTest < ActiveSupport::TestCase
     assert_includes current_callbacks, "unreserve_item:#{@item.id}:1"
   end
 
+  test "booking confirmation offers guests their first list in the same card" do
+    press("open_item:#{@item.id}")
+    refute_includes current_callbacks, "first_list_from_reservation"
+
+    press("gr:#{@item.id}:0:a")
+    assert_equal 2, @screens.size
+    assert_includes current_callbacks, "first_list_from_reservation"
+    assert_includes current_callbacks, "gu:#{@item.id}:1:a"
+
+    assert_no_difference "Wishlist.count" do
+      press("first_list_from_reservation")
+    end
+    assert_equal "creating_list", @guest.reload.bot_state
+    assert_includes current_callbacks, "show_lists"
+
+    press("show_lists")
+    assert_nil @guest.reload.bot_state
+    assert_equal @guest.telegram_id, @item.reload.reserved_by
+  end
+
+  test "booking confirmation for an existing list owner does not offer a first list" do
+    @guest.wishlists.create!(title: "Already mine")
+    press("reserve_item:#{@item.id}:0")
+
+    assert_equal @guest.telegram_id, @item.reload.reserved_by
+    refute_includes current_callbacks, "first_list_from_reservation"
+  end
+
+  test "an old first list button does not replace newer pending input" do
+    press("reserve_item:#{@item.id}:0")
+    assert_includes current_callbacks, "first_list_from_reservation"
+    @guest.update!(bot_state: "creating_list", bot_payload: { "example" => "preserve" })
+
+    press("first_list_from_reservation")
+
+    assert_equal "creating_list", @guest.reload.bot_state
+    assert_equal({ "example" => "preserve" }, @guest.bot_payload)
+  end
+
   test "another guest cannot take or release a booked gift" do
     @item.reserve_for!(@other)
     press("reserve_item:#{@item.id}:0")
@@ -44,6 +83,7 @@ class BotReservationCallbacksTest < ActiveSupport::TestCase
     assert_equal 1, @item.reservation_version
     assert_equal [ I18n.t("bot.messages.already_reserved") ] * 2, @notices
     assert current_callbacks.none? { |data| data.start_with?("reserve_item:", "unreserve_item:") }
+    refute_includes current_callbacks, "first_list_from_reservation"
   end
 
   test "replayed release leaves the gift free without notifying viewers" do

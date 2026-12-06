@@ -5,9 +5,10 @@ module Bot
     class ItemPresenter < BasePresenter
       object_name :item
 
-      def initialize(item, user, context, reservations_page: nil, budget: nil)
+      def initialize(item, user, context, reservations_page: nil, budget: nil, reservation_confirmed: false)
         super(item, user, context)
         @reservations_page = reservations_page
+        @reservation_confirmed = reservation_confirmed
         @guest_selection = GuestList.new(item.wishlist, budget: budget) unless owner? || reservations_page
         @budget = @guest_selection.budget if @guest_selection && budget
       end
@@ -148,6 +149,10 @@ module Bot
             buttons << [ context.inline_btn(t("bot.screens.reservations.back"), "show_reservations:#{page}") ]
           end
         end
+        if @reservation_confirmed && !owner? && reserved_by_me? && !user.wishlists.exists?
+          buttons << [ context.inline_btn(t("bot.buttons.create_first_list"), "first_list_from_reservation") ]
+        end
+
         buttons
       end
 

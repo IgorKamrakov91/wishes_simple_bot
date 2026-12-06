@@ -90,6 +90,16 @@ module Bot
         InputPrompt.new(context).render
       end
 
+      # An old booking card must not replace a draft or begin a second list.
+      def first_list_from_reservation
+        user.with_lock do
+          user.start_creating_list! if user.bot_state.blank? && !user.wishlists.exists?
+        end
+
+        prompt = InputPrompt.new(context)
+        prompt.active? ? prompt.render : show_lists
+      end
+
       def rename_list_prompt(wishlist_id)
         user.wishlists.find(wishlist_id)
         user.start_renaming_list!(wishlist_id: wishlist_id)

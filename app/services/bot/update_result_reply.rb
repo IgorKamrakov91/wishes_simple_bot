@@ -63,7 +63,9 @@ module Bot
         Callbacks::ItemHandler.new(@context).show_photo(@receipt.result_id)
       when "list_view", "list_created", "list_renamed", "gift_deleted"
         Callbacks::WishlistHandler.new(@context).open_list(@receipt.result_id)
-      when "item_view", "gift_added", "gift_updated", "reserved", "released", "purchased", "unpurchased", "thanked",
+      when "reserved"
+        Callbacks::ItemHandler.new(@context).show_item(@receipt.result_id, reservation_confirmed: true)
+      when "item_view", "gift_added", "gift_updated", "released", "purchased", "unpurchased", "thanked",
            "returned"
         Callbacks::ItemHandler.new(@context).show_item(@receipt.result_id)
       when "list_deleted"

@@ -203,6 +203,7 @@ class BotUpdateDeliveryTest < ActiveJob::TestCase
     assert_equal 1, item.reload.reservation_version
     assert_equal jobs, notification_count
     assert_includes last_text, "Current title"
+    assert_includes last_params[:reply_markup].inline_keyboard.flatten.map(&:callback_data), "first_list_from_reservation"
     assert BotUpdateReceipt.find(update.update_id).delivered_at
     assert_equal :answer_callback_query, @api.calls.last.first
   end
