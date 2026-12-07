@@ -42,7 +42,7 @@ module Bot
         rows << pager_row if total_pages > 1 && pager_row.any?
 
         if owner?
-          rows << [ context.inline_btn(t("bot.buttons.add_item"), "add_item:#{wishlist.id}", style: "primary") ]
+          rows << [ add_gift_button ]
           if GiftSuggestion.enabled?
             label = t("bot.gift_ideas.button")
             rows << [ context.inline_btn(label, "gift_ideas:#{wishlist.id}") ]
@@ -69,6 +69,14 @@ module Bot
       end
 
       private
+
+      def add_gift_button
+        if items.empty? && user.onboarding?
+          context.inline_btn(t("bot.buttons.add_first_gift"), "first_gift:#{wishlist.id}", style: "primary")
+        else
+          context.inline_btn(t("bot.buttons.add_item"), "add_item:#{wishlist.id}", style: "primary")
+        end
+      end
 
       def send_to_friend_button
         self.class.send_to_friend_button(context, wishlist)

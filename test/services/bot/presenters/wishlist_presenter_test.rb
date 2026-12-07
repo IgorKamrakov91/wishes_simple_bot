@@ -75,7 +75,8 @@ class BotPresentersWishlistPresenterTest < ActiveSupport::TestCase
     assert buttons.any? { |button| button.callback_data == "show_shared_lists:0" }
   end
 
-  test "empty list invites the owner to add a gift" do
+  test "an empty list still offers standard gift entry to an established owner" do
+    @owner.update!(onboarding_eligible: false)
     presenter = presenter_for(@owner)
 
     assert_match I18n.t("bot.screens.list.owner_empty"), presenter.text

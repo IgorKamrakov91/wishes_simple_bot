@@ -169,6 +169,32 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     refute_includes callbacks, "first_gift:#{list.id}"
   end
 
+  test "reopening the first empty list offers the first gift flow" do
+    list = @user.wishlists.create!(title: "Новый год")
+
+    press("open_list:#{list.id}")
+    assert_equal "first_gift:#{list.id}", callbacks.first
+    assert_equal I18n.t("bot.buttons.add_first_gift"), buttons.first.text
+
+    press(callbacks.first)
+    assert_includes screen[:text], I18n.t("bot.messages.first_item_prompt", list: list.title)
+    assert_difference("Item.count", 1) { say("Лампа") }
+    assert_equal "Лампа", list.items.sole.title
+  end
+
+  test "repeating the first gift button does not replace the link waiting for a name" do
+    list = @user.wishlists.create!(title: "Новый год")
+    press("first_gift:#{list.id}")
+    say("https://ozon.ru/t/abc")
+
+    press("first_gift:#{list.id}")
+
+    assert_equal "adding_item_title", @user.reload.bot_state
+    assert_equal "https://ozon.ru/t/abc", @user.bot_payload["url"]
+    say("Плед")
+    assert_equal "https://ozon.ru/t/abc", list.items.sole.url
+  end
+
   test "a link waiting for its name survives /start and the menu button" do
     list = @user.wishlists.create!(title: "Хотелки")
     press("first_gift:#{list.id}")

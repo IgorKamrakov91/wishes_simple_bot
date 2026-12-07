@@ -22,10 +22,18 @@ module Bot
         context.render(presenter.text, presenter.keyboard, link_preview_options: presenter.link_preview_options)
       end
 
-      # "Add the first gift" from the menu for a newcomer's empty list
+      # An old first-gift button must not replace a draft that's already open.
       def first_gift_prompt(wishlist_id)
         wishlist = user.wishlists.find(wishlist_id)
-        user.update!(bot_state: "adding_item", bot_payload: { "wishlist_id" => wishlist.id, "first_item" => true })
+        user.with_lock do
+          if user.bot_state.blank?
+            if user.onboarding? && !wishlist.items.exists?
+              user.update!(bot_state: "adding_item", bot_payload: { "wishlist_id" => wishlist.id, "first_item" => true })
+            else
+              user.start_adding_item!(wishlist_id: wishlist.id)
+            end
+          end
+        end
         InputPrompt.new(context).render
       end
 
