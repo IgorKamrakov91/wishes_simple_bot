@@ -142,6 +142,26 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     refute_includes callbacks, "edit_item_field:url:#{item.id}"
   end
 
+  test "a newcomer can confirm or replace the store link before naming their gift" do
+    list = @user.wishlists.create!(title: "Хотелки")
+    press("first_gift:#{list.id}")
+
+    assert_no_difference("Item.count") { say("https://ozon.ru/t/abc?ref=private-value") }
+    assert_includes screen[:text], I18n.t("bot.messages.linked_item_store", host: "ozon.ru")
+    assert_includes screen[:text], I18n.t("bot.messages.replace_link_hint")
+    refute_includes screen[:text], "private-value"
+
+    assert_no_difference("Item.count") { say("https://example.com/new-product") }
+    assert_includes screen[:text], I18n.t("bot.messages.linked_item_store", host: "example.com")
+    refute_includes screen[:text], "ozon.ru"
+
+    say("/start")
+    press("resume_input")
+    assert_includes screen[:text], I18n.t("bot.messages.linked_item_store", host: "example.com")
+    assert_difference("Item.count", 1) { say("Плед") }
+    assert_equal "https://example.com/new-product", list.items.sole.url
+  end
+
   test "after the first gift the regular link step comes back" do
     list = @user.wishlists.create!(title: "Хотелки")
     list.items.create!(title: "Книга")

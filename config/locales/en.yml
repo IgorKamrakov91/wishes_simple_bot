@@ -264,6 +264,8 @@ en:
       not_available: "This list or gift was deleted or is no longer available."
       private_chat_only: "Manage lists and reserve gifts in a private chat with the bot."
       name_linked_item: "What is the gift called? Once you send a name, I'll add it with this link to “%{list}”."
+      linked_item_store: "Site: <code>%{host}</code>"
+      replace_link_hint: "To replace the link, send a new one starting with https:// or http://."
     gift_ideas:
       onboarding_button: "💡 Suggest ideas"
       manual: "✍️ Add manually"

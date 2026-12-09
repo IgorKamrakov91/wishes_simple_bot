@@ -85,7 +85,7 @@ module Bot
           [ [ list_context, I18n.t("bot.messages.enter_item_name") ].join("\n"), cancel_keyboard("open_list:#{payload[:wishlist_id]}") ]
         end
       when "adding_item_title"
-        [ I18n.t("bot.messages.name_linked_item", list: list_title), cancel_keyboard("open_list:#{payload[:wishlist_id]}") ]
+        linked_item_prompt
       when "adding_item_url"
         item_url_prompt
       when "editing_item"
@@ -109,6 +109,16 @@ module Bot
 
     def list_context
       I18n.t("bot.messages.list_context", list: list_title)
+    end
+
+    def linked_item_prompt
+      lines = [ I18n.t("bot.messages.name_linked_item", list: list_title) ]
+      # Only echo the host: product links can contain private query parameters.
+      if (uri = Item.web_uri(payload[:url]))
+        lines << I18n.t("bot.messages.linked_item_store", host: escape_html(uri.host))
+        lines << I18n.t("bot.messages.replace_link_hint")
+      end
+      [ lines.join("\n"), cancel_keyboard("open_list:#{payload[:wishlist_id]}") ]
     end
 
     def item_url_prompt
