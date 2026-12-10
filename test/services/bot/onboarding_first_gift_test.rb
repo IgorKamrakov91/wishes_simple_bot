@@ -124,8 +124,10 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_nil @user.reload.bot_state
 
     assert_includes screen[:text], "первый подарок в списке «Хотелки»"
-    share = buttons.first
+    share, copy = screen[:reply_markup].inline_keyboard.first
     assert_equal Bot::Inline.share_query(list), share.switch_inline_query_chosen_chat.query
+    username = (ENV["BOT_USERNAME"].presence || "PodarkiNeOtdarkiBot").delete_prefix("@")
+    assert_equal "https://t.me/#{username}?start=l_#{list.share_token}", copy.copy_text.text
     assert_equal [ "add_item:#{list.id}", "edit_item_field:url:#{item.id}", "open_list:#{list.id}" ], callbacks.compact
   end
 

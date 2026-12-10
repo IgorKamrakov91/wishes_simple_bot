@@ -27,6 +27,10 @@ module Bot
                            })
       end
 
+      def self.copy_link_button(context, wishlist)
+        context.inline_btn(I18n.t("bot.buttons.share"), nil, copy_text: { text: context.share_link(wishlist) })
+      end
+
       def initialize(wishlist, user, context, page: 0, budget: nil)
         super(wishlist, user, context)
         @guest_selection = GuestList.new(wishlist, budget: budget) unless owner?
@@ -51,7 +55,7 @@ module Bot
           end
           rows << [
             send_to_friend_button,
-            context.inline_btn(t("bot.buttons.share"), nil, copy_text: { text: share_link(wishlist) })
+            self.class.copy_link_button(context, wishlist)
           ]
           rows << [
             context.inline_btn(t("bot.buttons.back_to_lists"), ListCollectionPresenter.back_callback(wishlist, user, shared: false)),
