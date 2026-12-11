@@ -28,11 +28,12 @@ class BotOnboardingFunnelTest < ActiveSupport::TestCase
     assert user.first_private_start_at
   end
 
-  test "tagged addressed starts enter the normal welcome and do not overwrite attribution on replay" do
+  test "tagged addressed starts ask for the first list and preserve attribution on repeat" do
     update = message_update("/start@#{Bot::Commands.bot_username} src_winter-2026")
-    @api.expects(:send_message).at_least_once.with { |params| params[:text].include?(I18n.t("bot.screens.main.welcome", name: "Guest")) }
-    Bot::Dispatcher.dispatch(@bot, update)
+    @api.expects(:send_message).twice.with { |params| params[:text].include?(I18n.t("bot.messages.enter_list_name")) }
+    assert_no_difference("Wishlist.count") { Bot::Dispatcher.dispatch(@bot, update) }
     user = User.find_by!(telegram_id: @telegram_id)
+    assert_equal "creating_list", user.bot_state
     assert_equal "campaign_start", user.first_contact_kind
     assert_equal "winter-2026", user.acquisition_source
     assert user.first_private_start_at
@@ -42,6 +43,25 @@ class BotOnboardingFunnelTest < ActiveSupport::TestCase
       Bot::Dispatcher.dispatch(@bot, message_update("/start src_another"))
     end
     assert_equal before, user.reload.attributes.slice(*OnboardingFunnel::FIELDS)
+    assert_equal "creating_list", user.bot_state
+
+    assert_difference("Wishlist.count", 1) do
+      Bot::Dispatcher.dispatch(@bot, message_update("Новый год"))
+    end
+    assert_equal "Новый год", user.wishlists.sole.title
+  end
+
+  test "a tagged first start does not restart onboarding for an owner with a list" do
+    owner = User.create!(telegram_id: @telegram_id, first_name: "Guest")
+    owner.wishlists.create!(title: "Мой список")
+    @api.expects(:send_message).with { |params| params[:text].include?(I18n.t("bot.screens.main.own", lists: 1, items: 0)) }
+
+    assert_no_difference("Wishlist.count") do
+      Bot::Dispatcher.dispatch(@bot, message_update("/start src_winter"))
+    end
+
+    assert_nil owner.reload.bot_state
+    assert_equal "winter", owner.acquisition_source
   end
 
   test "a source argument during input is never saved as a list or gift" do

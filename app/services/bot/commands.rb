@@ -46,9 +46,9 @@ module Bot
           end
 
           prompt = InputPrompt.new(context)
-          # Repeating plain /start while naming a first list reopens the same
-          # question. Cancel and deep links still navigate normally.
-          if kind == "start" && user.bot_state == "creating_list" && first_personal_list_pending?(user)
+          # Plain and tagged starts reopen the same first-list question.
+          # Cancel and invitation links still navigate normally.
+          if text == "/start" && user.bot_state == "creating_list" && first_personal_list_pending?(user)
             return prompt.render
           end
 
@@ -73,7 +73,7 @@ module Bot
 
         case text
         when "/start"
-          handle_start(context, begin_first_list: kind == "start" && first_private_start && !had_input)
+          handle_start(context, begin_first_list: first_private_start && !had_input)
         when "/help"
           Callbacks::HelpHandler.new(context).show_help
         when "/my"
