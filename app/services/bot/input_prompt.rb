@@ -23,6 +23,12 @@ module Bot
       %w[adding_item_title adding_item_url photo_gift editing_photo_gift].include?(user.bot_state) && user.onboarding?
     end
 
+    # A repeated add button for the same list should reopen the current step.
+    def adding_item_to?(wishlist_id)
+      %w[adding_item adding_item_title adding_item_url].include?(user.bot_state) &&
+        payload[:wishlist_id] == wishlist_id
+    end
+
     # Only the list and prompt marker are present before any gift was typed.
     # Recheck this under the user lock before an AI choice finishes the input.
     def empty_item_input?(wishlist_id)

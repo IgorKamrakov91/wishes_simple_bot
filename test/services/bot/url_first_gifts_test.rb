@@ -57,6 +57,45 @@ class BotUrlFirstGiftsTest < ActiveSupport::TestCase
     assert_equal I18n.t("bot.messages.item_added", title: "Книга", list: "Birthday &lt;&amp;&gt;"), screen_text(@sent.last[:text])
   end
 
+  test "tapping add again on the same list keeps the pasted link" do
+    url = "https://example.com/gift"
+    say(url)
+    draft = @user.reload.bot_payload
+
+    assert_no_difference("Item.count") { press("add_item:#{@wishlist.id}") }
+    assert_equal "adding_item_title", @user.reload.bot_state
+    assert_equal draft, @user.bot_payload
+    assert_includes @sent.last[:text], I18n.t("bot.messages.linked_item_store", host: "example.com")
+
+    assert_difference("Item.count", 1) { say("Книга") }
+    assert_equal url, @wishlist.items.sole.url
+  end
+
+  test "tapping add again keeps the typed name and the same skip button" do
+    say("Книга")
+    draft = @user.reload.bot_payload
+    skip = "skip_item_url:#{draft.fetch('draft_id')}"
+
+    press("add_item:#{@wishlist.id}")
+
+    assert_equal "adding_item_url", @user.reload.bot_state
+    assert_equal draft, @user.bot_payload
+    assert_includes buttons.map(&:callback_data), skip
+    assert_difference("Item.count", 1) { press(skip) }
+    assert_equal "Книга", @wishlist.items.sole.title
+  end
+
+  test "adding to a different owned list starts a new draft there" do
+    say("https://example.com/gift")
+    other = @user.wishlists.create!(title: "Other")
+
+    press("add_item:#{other.id}")
+
+    assert_equal "adding_item", @user.reload.bot_state
+    assert_equal({ "wishlist_id" => other.id }, @user.bot_payload)
+    assert_empty @wishlist.items
+  end
+
   test "bare and Cyrillic-path links use the existing normalization and parser" do
     say("  ozon.ru/product/книга-123  ")
     assert_equal "https://ozon.ru/product/книга-123", @user.reload.bot_payload["url"]
