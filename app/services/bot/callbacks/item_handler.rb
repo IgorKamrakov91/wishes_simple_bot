@@ -38,8 +38,11 @@ module Bot
       end
 
       def add_item_prompt(wishlist_id)
-        user.wishlists.find(wishlist_id)
-        user.start_adding_item!(wishlist_id: wishlist_id)
+        wishlist = user.wishlists.find(wishlist_id)
+        user.with_lock do
+          prompt = InputPrompt.new(context)
+          user.start_adding_item!(wishlist_id: wishlist.id) unless prompt.adding_item_to?(wishlist.id)
+        end
         InputPrompt.new(context).render
       end
 
