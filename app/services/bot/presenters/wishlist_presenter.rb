@@ -65,7 +65,7 @@ module Bot
           rows << [ context.inline_btn(t("bot.guest_budget.button", budget: @guest_selection.label), @guest_selection.menu_callback(page)) ] if items.any?
           row = [ context.inline_btn(t("bot.buttons.back_to_shared_lists"), ListCollectionPresenter.back_callback(wishlist, user, shared: true)) ]
           # A guest without lists of their own is one tap away from making one
-          row << context.inline_btn(t("bot.buttons.create_own_list"), "new_list") unless user.wishlists.exists?
+          row << context.inline_btn(t("bot.buttons.create_own_list"), "create_first_list") unless user.wishlists.exists?
           rows << row
         end
 
