@@ -29,8 +29,12 @@ class BotOnboardingAndSharingTest < ActiveSupport::TestCase
   end
 
   def open_list(list, user: @user)
+    press("open_list:#{list.id}", user: user)
+  end
+
+  def press(data, user: @user)
     Bot::Callbacks.handle(@bot, Telegram::Bot::Types::CallbackQuery.new(
-      id: "1", chat_instance: "chat", data: "open_list:#{list.id}",
+      id: "1", chat_instance: "chat", data: data,
       from: { id: user.telegram_id, is_bot: false, first_name: user.first_name },
       message: { message_id: 7, date: 1, chat: { id: user.telegram_id, type: "private" }, text: "Menu" }
     ))
@@ -83,7 +87,39 @@ class BotOnboardingAndSharingTest < ActiveSupport::TestCase
     @friends_list.admit!(@user)
     open_list(@friends_list)
 
-    assert_includes buttons.map(&:callback_data), "new_list"
+    shortcut = buttons.find { |b| b.text == I18n.t("bot.buttons.create_own_list") }
+    assert_not_nil shortcut
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+
+    assert_equal "creating_list", @user.reload.bot_state
+    assert_equal I18n.t("bot.messages.enter_list_name"), screen_text(@sent.last[:text])
+  end
+
+  test "a stale guest shortcut resumes a gift draft instead of replacing it" do
+    @friends_list.admit!(@user)
+    open_list(@friends_list)
+    shortcut = buttons.find { |b| b.text == I18n.t("bot.buttons.create_own_list") }
+    list = @user.wishlists.create!(title: "Мой")
+    payload = { "wishlist_id" => list.id, "url" => "https://example.com/gift" }
+    @user.update!(bot_state: "adding_item_title", bot_payload: payload)
+
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+
+    assert_equal "adding_item_title", @user.reload.bot_state
+    assert_equal payload, @user.bot_payload
+    assert_includes @sent.last[:text], I18n.t("bot.messages.linked_item_store", host: "example.com")
+  end
+
+  test "a stale guest shortcut opens existing lists instead of prompting for another" do
+    @friends_list.admit!(@user)
+    open_list(@friends_list)
+    shortcut = buttons.find { |b| b.text == I18n.t("bot.buttons.create_own_list") }
+    list = @user.wishlists.create!(title: "Мой")
+
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+
+    assert_nil @user.reload.bot_state
+    assert_includes buttons.map(&:callback_data), "open_list:#{list.id}"
   end
 
   test "a guest who already has lists doesn't get the extra button" do
@@ -91,7 +127,7 @@ class BotOnboardingAndSharingTest < ActiveSupport::TestCase
     @friends_list.admit!(@user)
     open_list(@friends_list)
 
-    refute_includes buttons.map(&:callback_data), "new_list"
+    refute_includes buttons.map(&:text), I18n.t("bot.buttons.create_own_list")
   end
 
   test "the owner can send the list to a friend through the chat picker" do

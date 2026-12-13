@@ -90,8 +90,8 @@ module Bot
         InputPrompt.new(context).render
       end
 
-      # An old booking card must not replace a draft or begin a second list.
-      def first_list_from_reservation
+      # First-list shortcuts may outlive the card that offered them.
+      def create_first_list
         user.with_lock do
           user.start_creating_list! if user.bot_state.blank? && !user.wishlists.exists?
         end
