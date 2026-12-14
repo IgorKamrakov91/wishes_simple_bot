@@ -53,8 +53,7 @@ module Bot
           end
 
           keep_draft = text == "/start" && prompt.onboarding_draft?
-          if !keep_draft && (EXIT_INPUT_COMMANDS.include?(text) ||
-              START_SHARED_LIST_PATTERN.match?(text) || START_LEGACY_LIST_PATTERN.match?(text))
+          if !keep_draft && EXIT_INPUT_COMMANDS.include?(text)
             user.clear_state!
           end
         end
@@ -152,7 +151,9 @@ module Bot
       end
 
       def reply_with_unavailable_invitation(context)
-        context.send_text(I18n.t("bot.commands.invitation_unavailable"), build_keyboard([ recovery_navigation ]))
+        prompt = InputPrompt.new(context)
+        rows = [ *prompt.resume_rows, recovery_navigation ]
+        context.send_text(prompt.with_input_note(I18n.t("bot.commands.invitation_unavailable")), build_keyboard(rows))
       end
 
       def handle_start(context, begin_first_list:)
@@ -178,6 +179,7 @@ module Bot
         end
 
         wishlist.admit!(context.user)
+        context.user.clear_state! if context.user.bot_state.present?
         if wishlist.user_id != context.user.id
           context.user.record_first_funnel_event!(:first_shared_list_open_at)
         end
@@ -187,6 +189,7 @@ module Bot
       # Old id links still work for people who already have access
       def handle_legacy_link(context, wishlist_id)
         if Wishlist.accessible_to(context.user).exists?(wishlist_id)
+          context.user.clear_state! if context.user.bot_state.present?
           if context.user.wishlists.where(id: wishlist_id).none?
             context.user.record_first_funnel_event!(:first_shared_list_open_at)
           end

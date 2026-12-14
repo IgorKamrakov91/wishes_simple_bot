@@ -55,6 +55,27 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_includes @user.viewed_wishlists, shared
   end
 
+  test "an unavailable invitation keeps the first gift link and offers to resume" do
+    friend = User.create!(telegram_id: 99503, first_name: "Friend")
+    private_list = friend.wishlists.create!(title: "Private list")
+    list = @user.wishlists.create!(title: "Хотелки")
+    press("first_gift:#{list.id}")
+    say("https://ozon.ru/t/abc")
+
+    [ "/start l_missingtoken", "/start list_#{private_list.id}" ].each do |command|
+      assert_no_difference("Item.count") { say(command) }
+      assert_equal "adding_item_title", @user.reload.bot_state
+      assert_equal "https://ozon.ru/t/abc", @user.bot_payload["url"]
+      assert_includes screen[:text], I18n.t("bot.commands.invitation_unavailable")
+      assert_equal %w[resume_input cancel_input main_menu help], callbacks
+    end
+
+    refute private_list.has_viewer?(@user)
+    press("resume_input")
+    assert_difference("Item.count", 1) { say("Плед") }
+    assert_equal "https://ozon.ru/t/abc", list.items.sole.url
+  end
+
   test "plain start still takes an existing owner back to the menu" do
     @user.wishlists.create!(title: "Первый")
     press("new_list")
