@@ -73,6 +73,24 @@ class BotListPaginationTest < ActiveSupport::TestCase
     refute_includes @rendered.last[:text], "Owner"
   end
 
+  test "the friends collection offers a first list shortcut only until the guest owns a list" do
+    shared = @owner.wishlists.create!(title: "Birthday")
+    shared.admit!(@user)
+
+    callback("show_shared_lists")
+    shortcut = buttons.find { |button| button.callback_data == "create_first_list" }
+    assert_equal I18n.t("bot.buttons.create_own_list"), shortcut&.text
+
+    assert_no_difference("Wishlist.count") { callback(shortcut.callback_data) }
+    assert_equal "creating_list", @user.reload.bot_state
+    assert_includes @rendered.last[:text], I18n.t("bot.messages.enter_list_name")
+
+    assert_difference("Wishlist.count", 1) { callback("quick_list:wishes") }
+    callback("show_shared_lists")
+    refute_includes buttons.map(&:callback_data), "create_first_list"
+    assert_equal [ shared.id ], list_ids
+  end
+
   test "stale pages clamp after deletion or revoked access" do
     lists = create_lists(@user, 6)
     lists.last.destroy!
