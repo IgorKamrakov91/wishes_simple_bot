@@ -38,7 +38,11 @@ module Bot
       def keyboard
         rows = lists.map { |list| [ context.inline_btn(label(list), "open_list:#{list.id}") ] }
         rows << pager_row if pager_row.any?
-        unless @shared
+        if @shared
+          if @total.positive? && !user.wishlists.exists?
+            rows << [ context.inline_btn(t("bot.buttons.create_own_list"), "create_first_list") ]
+          end
+        else
           rows << [ context.inline_btn(t("bot.buttons.create_list"), "new_list", style: "primary") ]
         end
         rows << [ context.inline_btn(t("bot.buttons.back_to_menu"), "main_menu") ]
