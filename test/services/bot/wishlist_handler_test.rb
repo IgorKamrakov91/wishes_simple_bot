@@ -118,6 +118,32 @@ class BotWishlistHandlerTest < ActiveSupport::TestCase
     assert_equal I18n.t("bot.messages.list_deleted"), context.notice
   end
 
+  test "deleting a list keeps the owner on the same collection page" do
+    lists = Array.new(7) { |i| @user.wishlists.create!(title: "List #{i}") }
+
+    context = build_context
+    rendered = capture_render(context)
+    Bot::Callbacks::WishlistHandler.new(context).delete_list(lists[5].id)
+
+    callbacks = rendered[:keyboard].inline_keyboard.flatten.map(&:callback_data)
+    refute Wishlist.exists?(lists[5].id)
+    assert_includes callbacks, "open_list:#{lists[6].id}"
+    refute_includes callbacks, "open_list:#{lists[0].id}"
+  end
+
+  test "deleting the only list on the final page returns to the preceding page" do
+    lists = Array.new(11) { |i| @user.wishlists.create!(title: "List #{i}") }
+
+    context = build_context
+    rendered = capture_render(context)
+    Bot::Callbacks::WishlistHandler.new(context).delete_list(lists[10].id)
+
+    callbacks = rendered[:keyboard].inline_keyboard.flatten.map(&:callback_data)
+    assert_includes callbacks, "open_list:#{lists[9].id}"
+    refute_includes callbacks, "open_list:#{lists[0].id}"
+    refute_includes callbacks, "show_lists:2"
+  end
+
   test "guests cannot delete someone else's list" do
     owner = User.create!(telegram_id: 20002, first_name: "Owner")
     wishlist = Wishlist.create!(user: owner, title: "Birthday")
