@@ -68,6 +68,10 @@ module Bot
         context.render(presenter.text, presenter.keyboard)
       end
 
+      def show_lists_after_deletion(wishlist_id)
+        show_lists(Presenters::ListCollectionPresenter.page_for(wishlist_id, user, shared: false))
+      end
+
       def show_shared_lists(page = 0)
         presenter = Presenters::ListCollectionPresenter.new(user, context, shared: true, page: page)
         context.render(presenter.text, presenter.keyboard)
@@ -137,7 +141,7 @@ module Bot
         UpdateDelivery.record_result("list_deleted", wishlist.id)
 
         context.notice = I18n.t("bot.messages.list_deleted")
-        show_lists
+        show_lists_after_deletion(wishlist.id)
       end
 
       def open_list(wishlist_id, page = nil, budget = nil)

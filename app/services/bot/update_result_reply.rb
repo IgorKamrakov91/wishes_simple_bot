@@ -69,7 +69,7 @@ module Bot
            "returned"
         Callbacks::ItemHandler.new(@context).show_item(@receipt.result_id)
       when "list_deleted"
-        Callbacks::WishlistHandler.new(@context).show_lists
+        Callbacks::WishlistHandler.new(@context).show_lists_after_deletion(@receipt.result_id)
       when "settings_updated"
         Callbacks::SettingsHandler.new(@context).show_settings
       when "gift_ideas"

@@ -11,10 +11,13 @@ module Bot
         shared ? user.viewed_wishlists.distinct : user.wishlists
       end
 
+      def self.page_for(wishlist_id, user, shared:)
+        scope_for(user, shared: shared).where("wishlists.id < ?", wishlist_id).count / PER_PAGE
+      end
+
       def self.back_callback(wishlist, user, shared:)
-        index = scope_for(user, shared: shared).where("wishlists.id < ?", wishlist.id).count
         action = shared ? "show_shared_lists" : "show_lists"
-        "#{action}:#{index / PER_PAGE}"
+        "#{action}:#{page_for(wishlist.id, user, shared: shared)}"
       end
 
       def initialize(user, context, shared: false, page: 0)
