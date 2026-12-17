@@ -57,6 +57,30 @@ class BotInputFlowContextTest < ActiveSupport::TestCase
     end
   end
 
+  test "editing a gift link shows the store without repeating the full link" do
+    original = "https://shop.example/private-path?token=sample"
+    item = @wishlist.items.create!(title: "Puzzle", url: original)
+    press("edit_item_field:url:#{item.id}")
+
+    assert_includes screen[:text], I18n.t("bot.messages.linked_item_store", host: "shop.example")
+    refute_includes screen[:text], "private-path"
+    refute_includes screen[:text], "token=sample"
+
+    say("invalid")
+    assert_equal original, item.reload.url
+    refute_includes screen[:text], "token=sample"
+    assert_includes callbacks, "clear_item_field:url:#{item.id}"
+
+    press("resume_input")
+    assert_includes screen[:text], "shop.example"
+    refute_includes screen[:text], "token=sample"
+
+    replacement = "https://store.example/puzzle"
+    say(replacement)
+    assert_equal replacement, item.reload.url
+    assert_nil @user.reload.bot_state
+  end
+
   test "resumed editing and renaming prompts identify the escaped gift and list" do
     item = @wishlist.items.create!(title: "Puzzle <&>", price: 10)
     press("edit_item_field:price:#{item.id}")
