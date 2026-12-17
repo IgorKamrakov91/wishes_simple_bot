@@ -159,7 +159,10 @@ module Bot
                      list: escape_html(item.wishlist.title.to_s.truncate(100)))
       hint = I18n.t("bot.input_hints.#{field}", default: nil)
       lines << "<i>#{hint}</i>" if hint
-      if current.present?
+      if field == "url"
+        uri = Item.web_uri(current)
+        lines << "\n#{I18n.t('bot.messages.linked_item_store', host: escape_html(uri.host))}" if uri
+      elsif current.present?
         shown = field == "price" ? format_price(current) : current.to_s.truncate(200)
         lines << "\n#{I18n.t('bot.messages.current_value')}: #{escape_html(shown)}"
       end
