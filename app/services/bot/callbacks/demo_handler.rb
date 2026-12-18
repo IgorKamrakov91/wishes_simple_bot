@@ -45,7 +45,9 @@ module Bot
             [ context.inline_btn(title, "demo:#{index}") ]
           end
         end
-        rows << [ context.inline_btn(I18n.t("bot.demo.create_own"), "new_list", style: "primary") ]
+        unless user.wishlists.exists?
+          rows << [ context.inline_btn(I18n.t("bot.demo.create_own"), "create_first_list", style: "primary") ]
+        end
         # Leaving the demo goes back to an unfinished input, if there is one
         back = InputPrompt.new(context).active? ? "resume_input" : "main_menu"
         rows << [ context.inline_btn(I18n.t("bot.buttons.back"), back) ]

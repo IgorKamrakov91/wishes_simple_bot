@@ -28,7 +28,7 @@ class BotOnboardingDemoTest < ActiveJob::TestCase
 
     assert_includes screen[:text], I18n.t("bot.demo.intro")
     assert_includes screen[:text], I18n.t("bot.demo.try")
-    assert_equal %w[demo:0 demo_taken demo:2 demo:3 new_list main_menu], callbacks
+    assert_equal %w[demo:0 demo_taken demo:2 demo:3 create_first_list main_menu], callbacks
     assert buttons[1].text.start_with?("✓ ")
   end
 
@@ -72,10 +72,32 @@ class BotOnboardingDemoTest < ActiveJob::TestCase
     assert_equal "adding_item_title", @user.reload.bot_state
   end
 
-  test "creating a list from the demo starts the regular flow" do
+  test "the demo shortcut creates a first list only after the user names it" do
     press("demo")
-    press("new_list")
+    shortcut = callbacks.fetch(-2)
+    assert_equal "create_first_list", shortcut
+    assert_no_difference("Wishlist.count") { press(shortcut) }
     assert_equal "creating_list", @user.reload.bot_state
+
+    assert_difference("Wishlist.count", 1) { say("Мои подарки") }
+    assert_equal "Мои подарки", @user.wishlists.sole.title
+
+    press("demo")
+    refute_includes callbacks, shortcut
+  end
+
+  test "a stale demo shortcut resumes an unfinished first gift without starting another list" do
+    press("demo")
+    shortcut = callbacks.fetch(-2)
+    press(shortcut)
+    say("Мои подарки")
+    say("https://example.com/puzzle")
+    draft = @user.reload.bot_payload
+
+    assert_no_difference("Wishlist.count") { press(shortcut) }
+    assert_equal "adding_item_title", @user.reload.bot_state
+    assert_equal draft, @user.bot_payload
+    assert_includes screen[:text], "example.com"
   end
 
   private
