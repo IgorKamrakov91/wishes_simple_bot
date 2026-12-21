@@ -15,7 +15,7 @@ module Bot
         # A newcomer gets how it works and one next step instead of zero counters
         if lists.zero? && shared.zero? && !InputPrompt.new(context).active?
           keyboard = context.build_keyboard([
-            [ context.inline_btn(I18n.t("bot.buttons.create_first_list"), "new_list", style: "primary") ],
+            [ context.inline_btn(I18n.t("bot.buttons.create_first_list"), "create_first_list", style: "primary") ],
             [ context.inline_btn(I18n.t("bot.demo.button"), "demo") ],
             *inbox_rows
           ])

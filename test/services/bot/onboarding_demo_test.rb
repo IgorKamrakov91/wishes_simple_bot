@@ -20,7 +20,7 @@ class BotOnboardingDemoTest < ActiveJob::TestCase
 
   test "the menu still offers the demo next to creating a list" do
     press("main_menu")
-    assert_equal %w[new_list demo], callbacks
+    assert_equal %w[create_first_list demo], callbacks
   end
 
   test "the demo shows a friend's list with one gift already taken" do
