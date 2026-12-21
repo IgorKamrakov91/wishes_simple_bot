@@ -96,7 +96,31 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     end
 
     assert_nil @user.reload.bot_state
-    assert_equal %w[new_list demo], callbacks
+    assert_equal %w[create_first_list demo], callbacks
+  end
+
+  test "the welcome first-list button keeps a draft and does not create another list" do
+    press("main_menu")
+    shortcut = callbacks.first
+    assert_equal "create_first_list", shortcut
+    assert_no_difference("Wishlist.count") { press(shortcut) }
+    assert_equal "creating_list", @user.reload.bot_state
+
+    say("Хотелки")
+    say("https://ozon.ru/t/abc")
+    assert_equal "adding_item_title", @user.reload.bot_state
+    draft = @user.bot_payload.deep_dup
+
+    assert_no_difference("Wishlist.count") { press(shortcut) }
+    assert_equal "adding_item_title", @user.reload.bot_state
+    assert_equal draft, @user.bot_payload
+
+    say("Плед")
+    assert_equal "https://ozon.ru/t/abc", @user.wishlists.sole.items.sole.url
+
+    assert_no_difference("Wishlist.count") { press(shortcut) }
+    assert_nil @user.reload.bot_state
+    assert_includes callbacks, "open_list:#{@user.wishlists.sole.id}"
   end
 
   test "New Year comes first in season, Birthday the rest of the year" do

@@ -59,7 +59,7 @@ class BotOnboardingAndSharingTest < ActiveSupport::TestCase
     start
 
     assert_equal I18n.t("bot.screens.main.welcome", name: "Анна"), screen_text(@sent.last[:text])
-    assert_equal [ [ I18n.t("bot.buttons.create_first_list"), "new_list" ], [ I18n.t("bot.demo.button"), "demo" ] ],
+    assert_equal [ [ I18n.t("bot.buttons.create_first_list"), "create_first_list" ], [ I18n.t("bot.demo.button"), "demo" ] ],
                  buttons.map { |b| [ b.text, b.callback_data ] }
     assert_equal [ "primary", nil ], buttons.map(&:style)
   end
