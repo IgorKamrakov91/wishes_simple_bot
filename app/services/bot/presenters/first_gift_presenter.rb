@@ -24,7 +24,10 @@ module Bot
         ] ]
         rows << [ @context.inline_btn(I18n.t("bot.buttons.add_more"), "add_item:#{wishlist.id}", style: "primary") ]
         rows << [ @context.inline_btn(I18n.t("bot.buttons.add_link"), "edit_item_field:url:#{@item.id}") ] if @item.url.blank?
-        rows << [ @context.inline_btn(I18n.t("bot.buttons.open_list"), "open_list:#{wishlist.id}") ]
+        rows << [
+          @context.inline_btn(I18n.t("bot.buttons.open_item"), "open_item:#{@item.id}"),
+          @context.inline_btn(I18n.t("bot.buttons.open_list"), "open_list:#{wishlist.id}")
+        ]
         [ text, @context.build_keyboard(rows) ]
       end
     end
