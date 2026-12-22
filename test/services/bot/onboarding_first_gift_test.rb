@@ -173,7 +173,7 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_equal Bot::Inline.share_query(list), share.switch_inline_query_chosen_chat.query
     username = (ENV["BOT_USERNAME"].presence || "PodarkiNeOtdarkiBot").delete_prefix("@")
     assert_equal "https://t.me/#{username}?start=l_#{list.share_token}", copy.copy_text.text
-    assert_equal [ "add_item:#{list.id}", "edit_item_field:url:#{item.id}", "open_list:#{list.id}" ], callbacks.compact
+    assert_equal [ "add_item:#{list.id}", "edit_item_field:url:#{item.id}", "open_item:#{item.id}", "open_list:#{list.id}" ], callbacks.compact
   end
 
   test "a link sent first still asks for the name and keeps the link" do
@@ -187,6 +187,28 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_equal "https://ozon.ru/t/abc", item.url
     assert_includes screen[:text], "первый подарок"
     refute_includes callbacks, "edit_item_field:url:#{item.id}"
+  end
+
+  test "the first gift confirmation opens its card to add a price without reopening the list" do
+    say("/start")
+    say("Хотелки")
+    say("https://ozon.ru/t/abc")
+    say("Плед")
+    item = @user.items.sole
+
+    open_gift = buttons.find { |button| button.text == I18n.t("bot.buttons.open_item") }
+    assert_equal "open_item:#{item.id}", open_gift.callback_data
+    press(open_gift.callback_data)
+    assert_includes screen[:text], "Плед"
+    assert_includes callbacks, "edit_item:#{item.id}"
+    press("edit_item:#{item.id}")
+    assert_includes callbacks, "edit_item_field:price:#{item.id}"
+    press("edit_item_field:price:#{item.id}")
+    assert_no_difference("Item.count") { say("1500") }
+
+    assert_equal 1500, item.reload.price
+    assert_equal "https://ozon.ru/t/abc", item.url
+    assert_nil @user.reload.bot_state
   end
 
   test "a newcomer can confirm or replace the store link before naming their gift" do

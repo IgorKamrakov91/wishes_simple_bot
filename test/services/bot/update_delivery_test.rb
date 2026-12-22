@@ -331,6 +331,7 @@ class BotUpdateDeliveryTest < ActiveJob::TestCase
     share, copy = last_params[:reply_markup].inline_keyboard.first
     assert_equal Bot::Inline.share_query(@wishlist), share.switch_inline_query_chosen_chat.query
     assert_equal Bot::Inline.share_link(@wishlist), copy.copy_text.text
+    assert_includes last_params[:reply_markup].inline_keyboard.flatten.map(&:callback_data), "open_item:#{@wishlist.items.sole.id}"
   end
 
   test "a repeated thanks after a crash or timeout restores the owner's card and sends one thanks" do
