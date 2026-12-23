@@ -55,7 +55,7 @@ class OnboardingNudgeJobTest < ActiveJob::TestCase
     @generator.expects(:call).never
     assert_no_difference("GiftSuggestion.count") { deliver }
     assert_equal @nudge.fallback, @nudge.reload.ideas
-    assert_includes callbacks, "new_list"
+    assert_includes callbacks, "create_first_list"
     assert_includes @messages.sole[:text], I18n.t("bot.onboarding_nudge.no_list")
   end
 
@@ -158,7 +158,7 @@ class OnboardingNudgeJobTest < ActiveJob::TestCase
     deliver
     refute_includes callbacks, "first_gift:#{@list.id}"
     refute callbacks.any? { |value| value&.start_with?("show_gift_ideas:") }
-    assert_includes callbacks, "new_list"
+    assert_includes callbacks, "create_first_list"
     refute_includes @messages.sole[:text], "Новый год"
     assert_equal @nudge.fallback, @nudge.reload.ideas
   end

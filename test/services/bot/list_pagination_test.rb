@@ -108,7 +108,7 @@ class BotListPaginationTest < ActiveSupport::TestCase
   test "empty collections keep working navigation without page buttons" do
     callback("show_lists:5")
     assert_includes @rendered.last[:text], I18n.t("bot.screens.my_lists.empty")
-    assert_equal %w[new_list main_menu], buttons.map(&:callback_data)
+    assert_equal %w[create_first_list main_menu], buttons.map(&:callback_data)
 
     callback("show_shared_lists:5")
     assert_includes @rendered.last[:text], I18n.t("bot.screens.shared_lists.empty")

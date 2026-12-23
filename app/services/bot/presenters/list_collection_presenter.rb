@@ -45,6 +45,8 @@ module Bot
           if @total.positive? && !user.wishlists.exists?
             rows << [ context.inline_btn(t("bot.buttons.create_own_list"), "create_first_list") ]
           end
+        elsif @total.zero?
+          rows << [ context.inline_btn(t("bot.buttons.create_first_list"), "create_first_list", style: "primary") ]
         else
           rows << [ context.inline_btn(t("bot.buttons.create_list"), "new_list", style: "primary") ]
         end

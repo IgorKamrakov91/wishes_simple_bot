@@ -123,6 +123,46 @@ class BotOnboardingFirstGiftTest < ActiveSupport::TestCase
     assert_includes callbacks, "open_list:#{@user.wishlists.sole.id}"
   end
 
+  test "first-list shortcuts from the guest menu and empty collection preserve input" do
+    friend = User.create!(telegram_id: 99503, first_name: "Friend")
+    friend.wishlists.create!(title: "У друга").admit!(@user)
+
+    shortcuts = %w[main_menu show_lists].map do |screen_callback|
+      press(screen_callback)
+      button = buttons.find { |b| b.text == I18n.t("bot.buttons.create_first_list") }
+      assert_equal "create_first_list", button&.callback_data
+      button.callback_data
+    end
+
+    press(shortcuts.first)
+    assert_equal "creating_list", @user.reload.bot_state
+    say("Хотелки")
+    say("https://ozon.ru/t/abc")
+    draft = @user.reload.bot_payload
+
+    shortcuts.each do |shortcut|
+      assert_no_difference("Wishlist.count") { press(shortcut) }
+      assert_equal "adding_item_title", @user.reload.bot_state
+      assert_equal draft, @user.bot_payload
+    end
+
+    say("Плед")
+    assert_equal "https://ozon.ru/t/abc", @user.wishlists.sole.items.sole.url
+
+    shortcuts.each do |shortcut|
+      assert_no_difference("Wishlist.count") { press(shortcut) }
+      assert_nil @user.reload.bot_state
+      assert_includes callbacks, "open_list:#{@user.wishlists.sole.id}"
+    end
+
+    press("main_menu")
+    assert_includes callbacks, "new_list"
+    press("show_lists")
+    assert_includes callbacks, "new_list"
+    press("new_list")
+    assert_equal "creating_list", @user.reload.bot_state
+  end
+
   test "New Year comes first in season, Birthday the rest of the year" do
     assert_equal "new_year", Bot::ListPresets.ordered(Date.new(2026, 11, 20)).first
     assert_equal "new_year", Bot::ListPresets.ordered(Date.new(2027, 1, 10)).first

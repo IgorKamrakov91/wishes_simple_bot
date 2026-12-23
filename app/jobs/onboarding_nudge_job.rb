@@ -110,7 +110,7 @@ class OnboardingNudgeJob < ApplicationJob
     text += "\n\n" + @nudge.ideas.map { |title| "• #{escape_html(title)}" }.join("\n")
     action = if @nudge.user.bot_state.present? then "resume_input"
     elsif list then "first_gift:#{list.id}"
-    else "new_list"
+    else "create_first_list"
     end
     rows = [ [ inline_btn(I18n.t("bot.onboarding_nudge.continue"), action, style: "primary") ] ]
     suggestion = @nudge.gift_suggestion
