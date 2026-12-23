@@ -43,6 +43,8 @@ module Bot
 
         lines = [ prompt.with_input_note(lines.first), *lines.drop(1) ] if draft
 
+        create_label, create_action = lists.zero? ? %w[create_first_list create_first_list] : %w[create_list new_list]
+
         keyboard = context.build_keyboard([
           *inbox_rows,
           *(draft ? prompt.resume_rows : []),
@@ -57,7 +59,7 @@ module Bot
             context.inline_btn(I18n.t("bot.buttons.help"), "help")
           ],
           # One highlighted next step: the first gift while it is missing
-          [ context.inline_btn(I18n.t("bot.buttons.create_list"), "new_list", **(first_gift_row || draft ? {} : { style: "primary" })) ]
+          [ context.inline_btn(I18n.t("bot.buttons.#{create_label}"), create_action, **(first_gift_row || draft ? {} : { style: "primary" })) ]
         ])
 
         context.render(lines.join("\n\n"), keyboard)
