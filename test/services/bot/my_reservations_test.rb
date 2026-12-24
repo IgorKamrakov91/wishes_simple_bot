@@ -63,6 +63,35 @@ class BotMyReservationsTest < ActiveJob::TestCase
     assert_includes buttons.map(&:callback_data), "mark_purchased:#{item.id}:0:1:0"
   end
 
+  test "a guest with a booking can start their first list from the reservations collection" do
+    press("show_reservations")
+    refute_includes buttons.map(&:callback_data), "create_first_list"
+
+    item = book
+    press("show_reservations")
+    shortcut = buttons.find { |button| button.callback_data == "create_first_list" }
+    assert_equal I18n.t("bot.buttons.create_first_list"), shortcut.text
+    assert_equal [ item.id ], opened_ids
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+    assert_equal "creating_list", @guest.reload.bot_state
+
+    own = @guest.wishlists.create!(title: "Own")
+    @guest.start_adding_item!(wishlist_id: own.id)
+    payload = @guest.reload.bot_payload
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+    assert_equal "adding_item", @guest.reload.bot_state
+    assert_equal payload, @guest.bot_payload
+
+    press("show_reservations")
+    refute_includes buttons.map(&:callback_data), "create_first_list"
+    assert_equal [ item.id ], opened_ids
+    assert_equal @guest.telegram_id, item.reload.reserved_by
+
+    assert_no_difference("Wishlist.count") { press(shortcut.callback_data) }
+    assert_nil @guest.reload.bot_state
+    assert_includes buttons.map(&:callback_data), "open_list:#{own.id}"
+  end
+
   test "collection excludes free gifts, other people's bookings and inaccessible or owned lists" do
     mine = book
     @wishlist.items.create!(title: "Free")

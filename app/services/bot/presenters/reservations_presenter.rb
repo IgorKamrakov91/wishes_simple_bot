@@ -54,6 +54,9 @@ module Bot
           [ context.inline_btn(item_label(item), "open_booked_item:#{item.id}:#{page}", **options) ]
         end
         rows << pager_row if pager_row.any?
+        if @total.positive? && !user.wishlists.exists?
+          rows << [ context.inline_btn(t("bot.buttons.create_first_list"), "create_first_list") ]
+        end
         rows << [
           context.inline_btn(t("bot.buttons.back_to_menu"), "main_menu"),
           context.inline_btn(t("bot.buttons.shared_lists"), "show_shared_lists")
